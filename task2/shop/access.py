@@ -9,6 +9,7 @@ from .models import User
 ADMINISTRATOR = 1
 MANAGER = 2
 CUSTOMER = 3
+STAFF = (ADMINISTRATOR, MANAGER)
 
 
 def current_user(request):
@@ -26,6 +27,8 @@ def account_context(request):
     return {
         'current_user': account,
         'full_name': ' '.join(filter(None, parts)),
+        'is_staff': account.role_id in STAFF,
+        'is_administrator': account.role_id == ADMINISTRATOR,
     }
 
 

@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Тропа — список заказов{% endblock %}
+{% block content %}
+<h1>Заказы</h1>
+<p><a class="accent" href="{% url 'main' %}">Добавить заказ</a></p>
+{% if orders %}
+    <div class="table-scroll">
+        <table>
+            <thead><tr><th>Номер</th><th>Дата</th><th>Клиент</th><th>Действия</th></tr></thead>
+            <tbody>
+                {% for order in orders %}
+                    <tr>
+                        <td>{{ order.pk }}</td>
+                        <td>{{ order.order_date }}</td>
+                        <td>{{ order.user.last_name }} {{ order.user.first_name }} {{ order.user.patronymic|default_if_none:"" }}</td>
+                        <td>
+                            <a href="{% url 'order_detail' order.pk %}">Открыть</a>
+                            <a href="{% url 'delete_order' order.pk %}">Удалить</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <p>Заказов пока нет.</p>
+{% endif %}
+{% endblock %}

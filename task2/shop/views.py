@@ -4,7 +4,7 @@ from sqlite3 import OperationalError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .access import account_required, current_user
+from .access import CUSTOMER, STAFF, account_required, current_user
 from .database import create_order
 from .models import Category, Product, StockItem, User
 
@@ -138,10 +138,14 @@ def render_cart(request, error='', status=200):
         quantity = items[str(stock.pk)]
         price = stock.product.price
         lines.append({'stock': stock, 'quantity': quantity, 'price': price, 'subtotal': price * quantity})
-    return render(request, 'cart.html', {
+    staff_checkout = current_user(request).role_id in STAFF
+    template = 'staff_cart.html' if staff_checkout else 'cart.html'
+    clients = User.objects.filter(role_id=CUSTOMER).order_by('last_name', 'first_name', 'user_id') if staff_checkout else []
+    return render(request, template, {
         'lines': lines,
         'total': sum(line['subtotal'] for line in lines),
         'error': error,
+        'clients': clients,
     }, status=status)
 
 
@@ -196,7 +200,7 @@ def place_order(request, user_id):
     return redirect('placed')
 
 
-@account_required
+@account_required(roles=(CUSTOMER,))
 @require_POST
 def confirm_view(request):
     return place_order(request, current_user(request).pk)

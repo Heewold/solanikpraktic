@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Тропа — вход{% endblock %}
+{% block content %}
+<h1>Вход</h1>
+{% include '_error.html' %}
+<form method="post">
+    {% csrf_token %}
+    <label>Логин <input name="login" value="{{ login }}" autocomplete="username" maxlength="100" required></label>
+    <button class="accent" type="submit">Войти</button>
+</form>
+<p><a href="{% url 'main' %}">Назад в каталог</a></p>
+{% endblock %}

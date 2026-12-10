@@ -1,7 +1,9 @@
 import sqlite3
+from contextlib import closing, contextmanager
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
+
 
 FOLDER = Path(__file__).resolve().parent.parent
 DATABASE = FOLDER / 'local.sqlite3'
@@ -17,78 +19,85 @@ def calculate_price(base_price, ordered_last_month):
     return price.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
-def load_products(db_path=DATABASE):
-    connection = sqlite3.connect(db_path)
-    connection.row_factory = sqlite3.Row
-    try:
-        return connection.execute('''
-            SELECT p.*, c.category_name, m.manufacturer_name,
-                   COALESCE(SUM(s.available_quantity), 0) AS stock,
-                   EXISTS (
-                       SELECT 1
-                       FROM OrderItems oi
-                       JOIN Orders o ON o.order_id = oi.order_id
-                       JOIN StockItems si ON si.stock_item_id = oi.stock_item_id
-                       WHERE si.product_id = p.product_id
-                         AND o.order_date >= ? AND o.order_date < ?
-                   ) AS ordered_last_month
-            FROM Products p
-            JOIN Subcategories sub ON sub.subcategory_id = p.subcategory_id
-            JOIN Categories c ON c.category_id = sub.category_id
-            JOIN Manufacturers m ON m.manufacturer_id = p.manufacturer_id
-            LEFT JOIN StockItems s ON s.product_id = p.product_id
-            GROUP BY p.product_id
-            ORDER BY p.product_id
-        ''', (MONTH_START.isoformat(), ORDER_DATE.isoformat())).fetchall()
-    finally:
-        connection.close()
+@contextmanager
+def order_transaction(db_path=DATABASE):
+    with closing(sqlite3.connect(db_path.resolve().as_uri() + '?mode=rw', uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute('PRAGMA foreign_keys = ON')
+        # Остаток проверяется и меняется под одной блокировкой записи.
+        with connection:
+            connection.execute('BEGIN IMMEDIATE')
+            yield connection
 
 
-def create_order(user_id, items, db_path=DATABASE):
-    """items — список пар (ID товарной позиции, количество)."""
+def create_order(user_id, items, checkout_token, db_path=DATABASE):
     if not items:
-        raise ValueError('В заказе нет товаров.')
+        raise ValueError('Добавьте в заказ хотя бы один товар.')
+
     quantities = {}
     for stock_id, quantity in items:
         if type(stock_id) is not int or type(quantity) is not int or quantity <= 0:
             raise ValueError('Укажите товар и положительное целое количество.')
         quantities[stock_id] = quantities.get(stock_id, 0) + quantity
 
-    connection = sqlite3.connect(db_path)
-    try:
-        connection.execute('PRAGMA foreign_keys = ON')
-        # Остатки проверяются и изменяются в одной транзакции.
-        connection.execute('BEGIN IMMEDIATE')
+    with order_transaction(db_path) as connection:
+        previous = connection.execute(
+            '''
+            SELECT o.order_id, o.user_id
+            FROM CheckoutTokens AS t LEFT JOIN Orders AS o ON o.order_id = t.order_id
+            WHERE t.token = ?
+            ''',
+            (checkout_token,),
+        ).fetchone()
+        if previous is not None:
+            if previous['user_id'] == user_id:
+                return previous['order_id']
+            raise ValueError('Этот заказ уже был подтверждён.')
+
         if not connection.execute('SELECT 1 FROM Users WHERE user_id = ?', (user_id,)).fetchone():
             raise ValueError('Пользователь не найден.')
-        products = {p['product_id']: p for p in load_products(db_path)}
+
         order_id = connection.execute(
             'INSERT INTO Orders (order_date, user_id) VALUES (?, ?)',
-            (ORDER_DATE.isoformat(), user_id)
+            (ORDER_DATE.isoformat(), user_id),
         ).lastrowid
+
         for stock_id, quantity in quantities.items():
             stock = connection.execute(
-                'SELECT product_id, available_quantity FROM StockItems WHERE stock_item_id = ?',
-                (stock_id,)
+                '''
+                SELECT p.product_name, p.base_price, s.available_quantity,
+                       EXISTS (
+                           SELECT 1
+                           FROM OrderItems AS oi
+                           JOIN Orders AS o ON o.order_id = oi.order_id
+                           JOIN StockItems AS previous_stock ON previous_stock.stock_item_id = oi.stock_item_id
+                           WHERE previous_stock.product_id = p.product_id
+                             AND o.order_date >= ? AND o.order_date < ?
+                       ) AS ordered_last_month
+                FROM StockItems AS s
+                JOIN Products AS p ON p.product_id = s.product_id
+                WHERE s.stock_item_id = ?
+                ''',
+                (MONTH_START.isoformat(), ORDER_DATE.isoformat(), stock_id),
             ).fetchone()
-            if stock is None or quantity > stock[1]:
-                raise ValueError('Нет нужного количества товара на складе.')
-            product = products[stock[0]]
-            price = calculate_price(product['base_price'], product['ordered_last_month'])
+            if stock is None:
+                raise ValueError('Одно из исполнений больше не доступно. Удалите его из заказа.')
+            if quantity > stock['available_quantity']:
+                raise ValueError(
+                    f'«{stock["product_name"]}» осталось {stock["available_quantity"]} шт. '
+                    'Уменьшите количество или удалите позицию.'
+                )
+
+            price = calculate_price(stock['base_price'], stock['ordered_last_month'])
             connection.execute(
                 'INSERT INTO OrderItems (order_id, stock_item_id, quantity, unit_price) VALUES (?, ?, ?, ?)',
-                (order_id, stock_id, quantity, float(price))
+                (order_id, stock_id, quantity, str(price)),
             )
             connection.execute(
                 'UPDATE StockItems SET available_quantity = available_quantity - ? WHERE stock_item_id = ?',
-                (quantity, stock_id)
+                (quantity, stock_id),
             )
-        connection.commit()
-        return order_id
-    except Exception:
-        connection.rollback()
-        raise
-    finally:
-        connection.close()
-
-
+        connection.execute(
+            'INSERT INTO CheckoutTokens (token, order_id) VALUES (?, ?)', (checkout_token, order_id),
+        )
+    return order_id

@@ -1,16 +1,20 @@
 {% load static %}
 {% for product in products %}
-<div class="main-card {{ product.bg_class }}">
-    <img class="product-pic" src="{% static product.image_file %}" alt="{{ product.product_name }}">
-    <div class="manufacturer">{{ product.manufacturer.manufacturer_name }}</div>
-    <div class="product-info">
-        <b>{{ product.product_name }}</b>
-        <div>Категория: {{ product.subcategory.category.category_name }}</div>
-        <div>Количество: {{ product.count_as_word }}</div>
-        <div>Материал: {{ product.material }}</div>
-    </div>
-    <div class="price"><b>{{ product.price|floatformat:2 }} ₽</b></div>
-</div>
+    {% if current_user %}
+        <a class="main-card {{ product.bg_class }}" href="{% url 'product' product.pk %}">
+    {% else %}
+        <div class="main-card {{ product.bg_class }}">
+    {% endif %}
+        <img class="product-pic" src="{% static product.image_file %}" alt="{{ product.product_name }}">
+        <div class="manufacturer">{{ product.manufacturer.manufacturer_name }}</div>
+        <div class="product-info">
+            <b>{{ product.product_name }}</b>
+            <div>Категория: {{ product.subcategory.category.category_name }}</div>
+            <div>Количество: {{ product.count_as_word }}</div>
+            <div>Материал: {{ product.material }}</div>
+        </div>
+        <div class="price"><b>{{ product.price|floatformat:2 }} ₽</b></div>
+    {% if current_user %}</a>{% else %}</div>{% endif %}
 {% empty %}
-<p>В каталоге пока нет товаров.</p>
+    <p>Товары не найдены.</p>
 {% endfor %}

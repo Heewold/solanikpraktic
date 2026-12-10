@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Тропа — {{ product.product_name }}{% endblock %}
+{% block content %}
+<h1>{{ product.product_name }}</h1>
+<p><a href="{% url 'main' %}">Назад в каталог</a></p>
+{% include '_error.html' %}
+<img class="detail-photo" src="{% static product.image_file %}" alt="{{ product.product_name }}">
+<p><b>Производитель:</b> {{ product.manufacturer.manufacturer_name }}</p>
+<p><b>Категория:</b> {{ product.subcategory.category.category_name }}</p>
+<p><b>Материал:</b> {{ product.material }}</p>
+<p><b>Цена:</b> {{ product.price|floatformat:2 }} ₽</p>
+<p>{{ product.description }}</p>
+<form method="post">
+    {% csrf_token %}
+    <label>Исполнение и остаток
+        <select name="stock_id" required{% if not has_stock %} disabled{% endif %}>
+            <option value="">Выберите исполнение</option>
+            {% for stock in stock_items %}
+                <option value="{{ stock.pk }}"{% if not stock.available_quantity %} disabled{% endif %}>{{ stock.variant.variant_name }} — {{ stock.available_quantity }} шт.</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label>Количество
+        <input type="number" name="quantity" min="1" step="1" max="999999999" value="1" required{% if not has_stock %} disabled{% endif %}>
+    </label>
+    <button class="accent" type="submit"{% if not has_stock %} disabled{% endif %}>Добавить в корзину</button>
+</form>
+{% if not has_stock %}<p role="status">ℹ Информация. Все исполнения отсутствуют на складе.</p>{% endif %}
+{% endblock %}

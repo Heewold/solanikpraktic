@@ -1,4 +1,12 @@
 from django.urls import path
-from shop.views import main_view
+from shop import views
 
-urlpatterns = [path('', main_view, name='main')]
+urlpatterns = [
+    path('', views.main_view, name='main'),
+    path('login/', views.login_view, name='login'),
+    path('logout/', views.logout_view, name='logout'),
+    path('products/<int:product_id>/', views.product_view, name='product'),
+    path('cart/', views.cart_view, name='cart'),
+    path('cart/confirm/', views.confirm_view, name='confirm'),
+    path('order/placed/', views.placed_view, name='placed'),
+]

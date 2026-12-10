@@ -1,8 +1,34 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Тропа — каталог туристического снаряжения{% endblock %}
 {% block content %}
 <h1>Каталог товаров</h1>
-<div id="product-list">
+{% if current_user %}
+    <form method="get" id="catalog-controls" class="controls">
+        <label>Поиск
+            <input name="q" type="search" value="{{ query }}" maxlength="100">
+        </label>
+        <label>Категория
+            <select name="category">
+                <option value="">Все категории</option>
+                {% for item in categories %}
+                    <option value="{{ item.pk }}"{% if item.pk|stringformat:"s" == category %} selected{% endif %}>{{ item.category_name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Цена
+            <select name="sort">
+                <option value="">Без сортировки</option>
+                <option value="asc"{% if sort == 'asc' %} selected{% endif %}>По возрастанию</option>
+                <option value="desc"{% if sort == 'desc' %} selected{% endif %}>По убыванию</option>
+            </select>
+        </label>
+        <noscript><button type="submit">Применить</button></noscript>
+    </form>
+    <p id="catalog-error" class="error" role="alert" hidden>⚠ Ошибка. Каталог не обновился. Измените условия или обновите страницу.</p>
+    <script defer src="{% static 'catalog.js' %}"></script>
+{% endif %}
+<div id="product-list" aria-live="polite">
     {% include '_catalog.html' %}
 </div>
 {% endblock %}

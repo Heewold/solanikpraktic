@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Тропа — корзина{% endblock %}
+{% block content %}
+<h1>Корзина</h1>
+<p><a href="{% url 'main' %}">Назад в каталог</a></p>
+{% include '_error.html' %}
+{% if lines %}
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr><th>Товар</th><th>Исполнение</th><th>Цена за единицу</th><th>Количество</th><th>Сумма</th></tr>
+            </thead>
+            <tbody>
+                {% for line in lines %}
+                    <tr>
+                        <td><a href="{% url 'product' line.stock.product_id %}">{{ line.stock.product.product_name }}</a></td>
+                        <td>{{ line.stock.variant.variant_name }}</td>
+                        <td>{{ line.price|floatformat:2 }} ₽</td>
+                        <td>
+                            <form method="post" class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="stock_id" value="{{ line.stock.pk }}">
+                                <input name="quantity" type="number" min="1" step="1" max="999999999" aria-label="Количество {{ line.stock.product.product_name }}" value="{{ line.quantity }}" required>
+                                <button name="action" value="update">Изменить</button>
+                                <button name="action" value="remove" formnovalidate>Удалить</button>
+                            </form>
+                        </td>
+                        <td>{{ line.subtotal|floatformat:2 }} ₽</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p><b>Итого:</b> {{ total|floatformat:2 }} ₽</p>
+    {% block confirm_order %}
+        <form method="post" action="{% url 'confirm' %}" class="inline">
+            {% csrf_token %}
+            <button type="submit" class="accent">Подтвердить заказ</button>
+        </form>
+    {% endblock %}
+    <form method="post" class="inline">
+        {% csrf_token %}
+        <button name="action" value="clear">Отказаться от заказа</button>
+    </form>
+{% else %}
+    <p>Корзина пока пуста.</p>
+{% endif %}
+{% endblock %}

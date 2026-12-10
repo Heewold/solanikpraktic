@@ -8,7 +8,8 @@
     <link rel="icon" href="{% static 'app.ico' %}">
     <style>
         body { font-family: Arial, sans-serif; font-size: 16px; background: white; margin: 16px; }
-        header { display: flex; align-items: center; gap: 16px; }
+        header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-left: auto; }
         .logo { width: 100px; }
         .main-card { display: flex; align-items: center; gap: 16px; margin: 10px 0; padding: 10px; border: 1px solid #999; max-width: 950px; }
         .product-pic { width: 120px; height: 110px; object-fit: contain; }
@@ -18,6 +19,26 @@
         .sub-bg { background: #E5F1EA; }
         .low-stock { background: #FFC5AD; }
         .accent { padding: 8px 12px; color: white; background: #24684D; text-decoration: none; }
+        a:not(.accent) { color: #24684D; }
+        a.main-card { color: inherit; text-decoration: none; }
+        a.main-card:hover { border-color: #24684D; }
+        a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+            outline: 2px solid #24684D; outline-offset: 3px;
+        }
+        label { display: inline-block; }
+        button, select, input { font: inherit; padding: 5px 8px; }
+        button.accent { border: 0; cursor: pointer; }
+        .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 16px; }
+        .controls label { display: grid; gap: 4px; }
+        .error, .warning, .success { max-width: 60ch; padding: 10px 12px; }
+        .error { border: 1px solid #a84223; background: #FFC5AD; }
+        .warning { border: 1px solid #8B6419; background: #fff3db; }
+        .success { border: 1px solid #24684D; background: #E5F1EA; }
+        .detail-photo { max-width: min(100%, 240px); max-height: 240px; object-fit: contain; }
+        .table-scroll { overflow-x: auto; }
+        table { border-collapse: collapse; margin: 12px 0; }
+        th, td { padding: 8px 12px; border: 1px solid #999; text-align: left; }
+        form.inline { display: inline; }
         h1 { font-size: 24px; }
         @media (max-width: 650px) {
             .main-card { flex-wrap: wrap; gap: 10px; }
@@ -31,8 +52,21 @@
 <header>
     <img src="{% static 'logo.png' %}" alt="Логотип Тропа" class="logo">
     <b>Тропа</b>
-    <a href="{% url 'main' %}" class="accent">Обновить</a>
+    <a href="{% url 'main' %}" class="accent">Каталог</a>
+    <nav aria-label="Навигация пользователя">
+        {% if current_user %}
+            {% block staff_nav %}{% endblock %}
+            <a href="{% url 'cart' %}">Корзина</a>
+            <span>{{ full_name }}</span>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit">Выйти</button>
+            </form>
+        {% else %}
+            <a href="{% url 'login' %}">Войти</a>
+        {% endif %}
+    </nav>
 </header>
-{% block content %}{% endblock %}
+<main>{% block content %}{% endblock %}</main>
 </body>
 </html>
